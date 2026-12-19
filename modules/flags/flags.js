@@ -375,9 +375,9 @@ function worldScreen(root) {
   const box = el('div.f-world');
   root.append(box);
   const draw = () => drawWorld(box, {
-    onPick: (k, node) => {
+    onPick: (k, node, btn) => {
       C.sfx.tap();
-      node.classList.add('pop');
+      (btn || node)?.classList.add('pop');
       if (k === 'AN') { C.speak(t('antarctica')); return; }
       C.go('#/flags/explore/' + k);
     },
