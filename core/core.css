@@ -51,7 +51,9 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(30vmin, 200px), 1fr)); gap: 3vmin; width: min(100%, 900px); }
 .tile { position: relative; aspect-ratio: 1; border-radius: 32px; background: var(--c); box-shadow: 0 8px 0 rgba(0,0,0,.18), 0 14px 28px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform .12s; }
 .tile:active { transform: scale(.94) translateY(4px); }
-.tile:not(.locked) { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; min-height: 30vmin; animation: pulse 3s ease-in-out infinite; }
+.tiles { grid-template-columns: repeat(2, minmax(0, min(40vw, 34vh, 320px))); justify-content: center; }
+.tile:not(.locked) { animation: pulse 3s ease-in-out infinite; }
+.tile:nth-child(2) { animation-delay: 1.5s; }
 .tile-icon { font-size: 13vmin; filter: drop-shadow(0 4px 0 rgba(0,0,0,.15)); }
 .tile:not(.locked) .tile-icon { font-size: 20vmin; }
 .tile.locked { filter: grayscale(.7) opacity(.55); }
@@ -111,3 +113,16 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .p-voice-card .p-voices { margin-top: 0; }
 /* Stars belong to the flags game: only shown there */
 body:not([data-module="flags"]) .star-count { visibility: hidden; }
+
+/* Child's photo on the home screen */
+.hub-photo { width: min(44vw, 30vh, 240px); height: min(44vw, 30vh, 240px); border-radius: 50%; overflow: hidden; border: 7px solid #fff; box-shadow: 0 0 0 5px #3A86FF, var(--shadow); animation: pop .7s; flex: 0 0 auto; }
+.hub-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hub-hello { flex-direction: column; gap: 1vmin; }
+.p-photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.p-photo { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: #eef1f6; display: flex; align-items: center; justify-content: center; font-size: 36px; border: 3px solid #3A86FF; }
+.p-photo img { width: 100%; height: 100%; object-fit: cover; }
+.p-photo-row .hint { width: 100%; margin: 0; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .hub-hello { flex-direction: row; }
+  .hub-photo { width: 24vmin; height: 24vmin; border-width: 5px; }
+}

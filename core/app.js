@@ -81,6 +81,31 @@ async function route() {
   }
 }
 
+// ---------- Child's photo (kept only on this device, never uploaded) ----------
+const PHOTO_KEY = 'learning-hub.photo';
+function photo() { try { return localStorage.getItem(PHOTO_KEY); } catch (e) { return null; } }
+function setPhoto(dataUrl) { try { dataUrl ? localStorage.setItem(PHOTO_KEY, dataUrl) : localStorage.removeItem(PHOTO_KEY); return true; } catch (e) { return false; } }
+/** Square crop centred on the upper part of the picture (where the face usually is), 400×400 JPEG. */
+function makeAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const portrait = img.naturalHeight > img.naturalWidth * 1.2;
+      const side = portrait ? Math.min(img.naturalWidth * 0.72, img.naturalHeight * 0.34) : Math.min(img.naturalWidth, img.naturalHeight) * 0.85;
+      const cx = img.naturalWidth / 2, cy = img.naturalHeight * (portrait ? 0.34 : 0.42);
+      const sx = Math.max(0, Math.min(img.naturalWidth - side, cx - side / 2));
+      const sy = Math.max(0, Math.min(img.naturalHeight - side, cy - side / 2));
+      const c = document.createElement('canvas');
+      c.width = c.height = 400;
+      c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 400, 400);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 // ---------- Home (hub) ----------
 function renderHub() {
   view.className = 'view hub';
@@ -90,7 +115,7 @@ function renderHub() {
   applyDir();
   backTarget = null;
   const name = store.settings.name;
-  const tiles = MODULES.map(m => el('button.tile' + (m.enabled ? '' : '.locked'), {
+  const tiles = MODULES.filter(m => m.enabled).map(m => el('button.tile' + (m.enabled ? '' : '.locked'), {
     type: 'button',
     style: { '--c': m.color },
     'data-module': m.id,
@@ -103,7 +128,9 @@ function renderHub() {
      store.settings.showText ? el('span.tile-label', m.title[lang()]) : null));
 
   view.replaceChildren(
-    el('div.hub-hello', el('span.wave', '👋'), name ? el('span.hub-name', name) : null),
+    el('div.hub-hello',
+      photo() ? el('div.hub-photo', el('img', { src: photo(), alt: '' })) : el('span.wave', '👋'),
+      name ? el('span.hub-name', name) : null),
     el('div.tiles', tiles),
     el('div.parent-corner', holdButton('🔒', 2500, openParent)),
   );
@@ -157,6 +184,23 @@ function openParent() {
   renderVoices();
   if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', renderVoices);
 
+  const photoPreview = el('div.p-photo', photo() ? el('img', { src: photo(), alt: '' }) : el('span', '🧒'));
+  const photoInput = el('input', { type: 'file', accept: 'image/*', hidden: true });
+  photoInput.addEventListener('change', async () => {
+    const f = photoInput.files && photoInput.files[0];
+    if (!f) return;
+    try {
+      const url = await makeAvatar(f);
+      if (!setPhoto(url)) return alert('Not enough space on this device.');
+      photoPreview.replaceChildren(el('img', { src: url, alt: '' }));
+    } catch (e) { alert('Could not read this picture.'); }
+  });
+  const photoRow = el('div.p-photo-row', photoPreview,
+    el('button.p-btn', { type: 'button', onclick: () => photoInput.click() }, '📷 Choisir une photo / Choose photo'),
+    el('button.p-btn', { type: 'button', onclick: () => { setPhoto(null); photoPreview.replaceChildren(el('span', '🧒')); } }, '✖'),
+    photoInput,
+    el('p.hint', 'La photo reste uniquement sur cet appareil (elle n’est jamais envoyée sur internet ni sur GitHub). À faire une fois sur l’iPad et une fois sur le téléphone.'));
+
   const nameInput = el('input.p-input', { type: 'text', value: store.settings.name, placeholder: 'Name / Prénom / الاسم', maxlength: 20 });
   nameInput.addEventListener('input', () => { store.settings.name = nameInput.value.trim(); save(); });
 
@@ -191,7 +235,7 @@ function openParent() {
       el('p.hint', '🍎 iPad : Réglages › Accessibilité › Contenu énoncé › Voix › Arabe › « Maged » (voix d’homme) ; Français › « Thomas ». Puis choisissez-la ici.'),
     ),
     el('section.p-card',
-      el('h3', '🧒 Child'), nameInput,
+      el('h3', '🧒 Child'), nameInput, photoRow,
       toggle('sound', 'Sound effects / Effets sonores'),
       toggle('showText', 'Show written names (for reading practice) / Afficher les noms écrits'),
     ),

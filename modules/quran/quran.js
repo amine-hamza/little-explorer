@@ -151,59 +151,70 @@ const gap = () => C.sleep(GAP * 1000);
 
 // ---------- Microphone: detects when the child starts and stops speaking ----------
 class VoiceDetector {
-  async start() {
-    if (this.stream) return true;
+  // Echo cancellation / noise suppression switch phones to "call" mode (earpiece, quiet sound): turned off.
+  // The microphone is only open during the child's turn, so the sheikh's voice is never picked up.
+  async open() {
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    } catch (e) { return false; }
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) { this.stream = null; return false; }
     const AC = window.AudioContext || window.webkitAudioContext;
-    this.ctx = new AC();
-    const src = this.ctx.createMediaStreamSource(this.stream);
+    this.ctx = this.ctx || new AC();
+    if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
+    this.src = this.ctx.createMediaStreamSource(this.stream);
     this.an = this.ctx.createAnalyser();
     this.an.fftSize = 1024;
-    src.connect(this.an);
+    this.src.connect(this.an);
     this.buf = new Float32Array(this.an.fftSize);
     return true;
   }
+  async start() { return this.stream ? true : this.open(); }
+  /** Releases the microphone between turns so the phone goes back to normal (loud speaker) sound. */
+  pause() {
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    if (this.src) try { this.src.disconnect(); } catch (e) { /* ignore */ }
+    this.stream = this.src = null;
+  }
+  async resume() { return this.stream ? true : this.open(); }
   level() {
     this.an.getFloatTimeDomainData(this.buf);
     let sum = 0;
     for (const v of this.buf) sum += v * v;
     return Math.sqrt(sum / this.buf.length);
   }
-  /** Resolves 'done' after speech followed by ~1.2 s of silence, 'silent' if nothing heard, 'cancel' if stopped. */
+  /** Resolves 'done' after speech followed by ~1.2 s of silence, 'silent' after 8 s with no speech, 'cancel' if stopped. */
   async listen(isAlive, onLevel) {
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (!this.an) return 'cancel';
     const t0 = performance.now();
-    let floor = 0, n = 0, spoke = false, aboveSince = 0, quietSince = 0;
+    let floor = null, spoke = false, aboveSince = 0, quietSince = 0;
     return new Promise(resolve => {
       const tick = () => {
-        if (!isAlive()) return resolve('cancel');
+        if (!isAlive() || !this.stream) return resolve('cancel');
         const now = performance.now(), lv = this.level();
-        if (now - t0 < 350) { floor += lv; n++; return requestAnimationFrame(tick); }
-        const base = floor / Math.max(1, n);
-        const thr = Math.max(base * 2.5, 0.015);
+        // adaptive background-noise level (follows the quietest moments)
+        floor = floor === null ? lv : (lv < floor ? lv : floor * 0.995 + lv * 0.005);
+        if (now - t0 < 300) return requestAnimationFrame(tick);
+        const thr = Math.max(floor * 3, 0.006);
         onLevel && onLevel(Math.min(1, lv / (thr * 3)));
         if (lv > thr) {
           quietSince = 0;
           if (!aboveSince) aboveSince = now;
-          if (now - aboveSince > 180) spoke = true;
+          if (now - aboveSince > 200) spoke = true;
         } else {
           aboveSince = 0;
           if (spoke && !quietSince) quietSince = now;
           if (spoke && now - quietSince > 1200) return resolve('done');
         }
         if (!spoke && now - t0 > 8000) return resolve('silent');
-        if (now - t0 > 60000) return resolve('done');
+        if (now - t0 > 90000) return resolve('done');
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
   }
   stop() {
-    this.stream && this.stream.getTracks().forEach(t => t.stop());
-    this.ctx && this.ctx.close();
-    this.stream = this.ctx = null;
+    this.pause();
+    if (this.ctx) this.ctx.close().catch(() => {});
+    this.ctx = this.an = null;
   }
 }
 
@@ -300,7 +311,7 @@ function surahScreen(root, s) {
   const setPlaying = on => {
     btnListen.hidden = on; btnPractice.hidden = on; btnStop.hidden = !on;
   };
-  const stopAll = () => { run++; token++; stopAudio(); turn.hidden = true; setPlaying(false); clear(); rebind(); if (mic) { mic.stop(); mic = null; } };
+  const stopAll = () => { run++; token++; practicing = false; stopAudio(); turn.hidden = true; setPlaying(false); clear(); rebind(); if (mic) { mic.stop(); mic = null; } };
   const fail = () => { stopAll(); toast.hidden = false; C.sfx.soft(); setTimeout(() => { toast.hidden = true; }, 4000); };
   /** Handles a play result inside a loop: returns true if the loop must stop. */
   const halt = (res, r) => { if (res === 'error' && r === run) { fail(); return true; } return res !== 'ok' || !isLive(r); };
@@ -312,11 +323,21 @@ function surahScreen(root, s) {
 
   btnStop.onclick = () => { C.sfx.tap(); stopAll(); };
 
-  // Tap a verse → play just that verse
+  // Tap a verse → in verse-by-verse mode: continue from that verse; otherwise play just that verse
+  let practicing = false;
   text.addEventListener('click', async e => {
     const v = e.target.closest('.q-v');
     if (!v) return;
     const i = Number(v.dataset.i);
+    if (practicing) {
+      unlockPlayer();
+      C.sfx.tap();
+      stopAudio();
+      turn.hidden = true;
+      verseEls.forEach(x => x.classList.remove('link', 'turn'));
+      runPractice(i, false);
+      return;
+    }
     const r = ++run;
     turn.hidden = true;
     unlockPlayer();
@@ -351,23 +372,31 @@ function surahScreen(root, s) {
   };
 
   // 🔁 Verse by verse: the sheikh recites, then it is the child's turn
-  btnPractice.onclick = async () => {
+  btnPractice.onclick = () => {
     unlockPlayer();
     C.sfx.tap();
+    runPractice(0, true);
+  };
+
+  async function runPractice(startAt, withBasmala) {
     const r = ++run;
+    practicing = true;
     setPlaying(true);
     if (!state.st[s.n]) { state.st[s.n] = 1; C.save(); }
     const { reps, mode, rabt } = state.opts;
     if (mode === 'mic') {
       mic = mic || new VoiceDetector();
-      const ok = await mic.start();
+      const ok = await mic.start();          // asks permission once
       if (!ok) { state.opts.mode = 'button'; C.save(); }
+      else mic.pause();                      // mic is only open during the child's turn (keeps loud speaker sound)
+      if (r !== run) return;
     }
-    if (hasBasmala) {
+    if (withBasmala && hasBasmala) {
       highlight(-1);
       if (halt(await playVerse(1, 1, token), r)) return;
+      await gap();
     }
-    for (let i = 0; i < s.verses.length; i++) {
+    for (let i = startAt; i < s.verses.length; i++) {
       // 1) the sheikh recites the verse (repeated `reps` times)
       let again = true, replayedForSilence = false;
       while (again) {
@@ -405,6 +434,8 @@ function surahScreen(root, s) {
       }
     }
     turn.hidden = true;
+    practicing = false;
+    if (mic) mic.pause();
     clear();
     setPlaying(false);
     state.listen[s.n] = (state.listen[s.n] || 0) + 1;
@@ -438,16 +469,23 @@ function surahScreen(root, s) {
           setTimeout(tick, 100);
         };
         tick();
-      } else if (mode === 'mic' && mic && mic.stream) {
+      } else if (mode === 'mic' && mic) {
         const meter = el('div.q-meter', el('span'));
         turn.replaceChildren(face, label, meter, el('div.q-turn-btns', btnAgain, btnNext), btnStopTurn);
-        const res = await mic.listen(() => isLive(r) && !turn.hidden, lv => { meter.firstChild.style.transform = `scaleX(${0.1 + lv * 0.9})`; });
-        if (turn.hidden) return;
-        if (res === 'cancel') return finish('cancel');
-        if (res === 'done') return finish('next');
-        // silence: replay the verse once, then wait for a tap
-        if (allowSilentReplay) return finish('silent');
-        label.classList.add('pulse');
+        if (!(await mic.resume())) { meter.remove(); return; }   // no mic: buttons only
+        const stillHere = () => isLive(r) && !turn.hidden;
+        const level = lv => { meter.firstChild.style.transform = `scaleX(${0.1 + lv * 0.9})`; };
+        let warned = false;
+        while (stillHere()) {
+          const res = await mic.listen(stillHere, level);
+          if (!stillHere() || res === 'cancel') break;
+          if (res === 'done') { mic.pause(); return finish('next'); }
+          // 8 s of silence: the first time the sheikh repeats the verse; after that we keep listening
+          if (allowSilentReplay) { mic.pause(); return finish('silent'); }
+          if (!warned) { warned = true; label.classList.add('pulse'); }
+        }
+        mic.pause();
+        if (!isLive(r)) finish('cancel');
       } else {
         turn.replaceChildren(face, label, el('div.q-turn-btns', btnAgain, btnNext), btnStopTurn);
       }
