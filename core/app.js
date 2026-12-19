@@ -1,7 +1,7 @@
 // Learning hub shell: splash, router, home screen, top bar and parent corner.
 import { store, save, saveNow, moduleState, resetModule, resetAll } from './store.js';
 import { t, lang, LANGS, applyDir, speechLang } from './i18n.js';
-import { speak, stopSpeech, unlockSpeech, hasVoiceFor, hasSpeech } from './speech.js';
+import { speak, stopSpeech, unlockSpeech, hasVoiceFor, hasSpeech, voicesFor, voiceFor } from './speech.js';
 import { sfx } from './sfx.js';
 import { el, confetti, holdButton, flyStar, sleep, shuffle } from './ui.js';
 import { MODULES } from '../modules/registry.js';
@@ -70,6 +70,8 @@ async function route() {
     if (current && current !== mod && current.stop) current.stop();
     current = mod;
     view.replaceChildren();
+    view.removeAttribute('dir');
+    view.removeAttribute('lang');
     view.className = 'view mod-' + def.id;
     await mod.render(segs.slice(1), view, core);
   } catch (e) {
@@ -81,6 +83,9 @@ async function route() {
 // ---------- Home (hub) ----------
 function renderHub() {
   view.className = 'view hub';
+  view.removeAttribute('dir');
+  view.removeAttribute('lang');
+  applyDir();
   backTarget = null;
   const name = store.settings.name;
   const tiles = MODULES.map(m => el('button.tile' + (m.enabled ? '' : '.locked'), {
@@ -123,6 +128,33 @@ function openParent() {
     },
   }, el('b', l.label), voiceInfo(l.id))));
 
+  // Voice picker (the app prefers a male voice; parents can choose another one here)
+  const voiceBox = el('div.p-voices');
+  const renderVoices = () => {
+    const langsShown = [...new Set([lang(), 'ar'])];
+    voiceBox.replaceChildren(el('h3', '🎙️ Voice / Voix / الصوت'));
+    for (const id of langsShown) {
+      const L = LANGS.find(l => l.id === id);
+      const list = voicesFor(L.speech);
+      const current = voiceFor(L.speech);
+      voiceBox.append(
+        el('div.p-voice-lang', L.label + (id === 'ar' && lang() !== 'ar' ? ' (Coran / القرآن)' : '')),
+        list.length ? el('span') : el('p.warn', 'No voice installed for this language on this device.'),
+        ...list.map(v => el('button.p-voice' + (current && v.voiceURI === current.voiceURI ? '.on' : ''), {
+          type: 'button',
+          onclick: () => {
+            store.settings.voices = Object.assign({}, store.settings.voices, { [id]: v.voiceURI });
+            saveNow();
+            renderVoices();
+            speak(id === 'ar' ? 'أحسنت! هيا نتعلم.' : id === 'fr' ? 'Bravo ! On apprend ensemble.' : "Well done! Let's learn together.", { lang: L.speech });
+          },
+        }, '▶ ' + v.name)),
+      );
+    }
+  };
+  renderVoices();
+  if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', renderVoices);
+
   const nameInput = el('input.p-input', { type: 'text', value: store.settings.name, placeholder: 'Name / Prénom / الاسم', maxlength: 20 });
   nameInput.addEventListener('input', () => { store.settings.name = nameInput.value.trim(); save(); });
 
@@ -148,7 +180,8 @@ function openParent() {
     el('section.p-card',
       el('h3', '🗣️ Language / Langue / اللغة'), langRow,
       hasSpeech() ? null : el('p.warn', 'This browser has no speech. Use Safari (iPad) or Chrome (Android).'),
-      el('p.hint', 'If a voice is missing: iPad → Settings › Accessibility › Spoken Content › Voices. Android → Settings › Text-to-speech › Google › Install voice data.'),
+      voiceBox,
+      el('p.hint', 'Tap a voice to hear it and choose it (a male voice is chosen by default when the device has one). If a voice is missing: iPad → Settings › Accessibility › Spoken Content › Voices. Android → Settings › Text-to-speech › Google › Install voice data.'),
     ),
     el('section.p-card',
       el('h3', '🧒 Child'), nameInput,

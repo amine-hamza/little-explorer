@@ -1,5 +1,5 @@
 // Service worker: caches the whole app so it works offline after the first visit.
-const VERSION = 'explorer-a0d2ad1245';
+const VERSION = 'explorer-1b41c711b8';
 const FILES = [
 "./",
 "./core/app.js",
@@ -20,6 +20,10 @@ const FILES = [
 "./modules/flags/data/world.json",
 "./modules/flags/flags.css",
 "./modules/flags/flags.js",
+"./modules/quran/data/quran.json",
+"./modules/quran/fonts/amiri-quran.woff2",
+"./modules/quran/quran.css",
+"./modules/quran/quran.js",
 "./modules/registry.js",
 "./vendor/d3-array.min.js",
 "./vendor/d3-geo.min.js",
@@ -29,7 +33,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && !k.startsWith('quran-audio')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;

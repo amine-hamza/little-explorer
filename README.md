@@ -59,6 +59,14 @@ Progress is saved on each device separately, so the iPad and the phone each keep
   - **D. Memory pairs** (flag ↔ country shape): a bonus round every 3rd session.
 - A flag that reaches level 5 earns a sticker in the passport 🛂.
 
+## Module 2: Holy Quran (القرآن الكريم)
+
+- A path of surahs: Al-Fatiha, then An-Nas back up to An-Naba. Each surah has its own colour, and a memorized surah turns green ✅👑.
+- **▶ اِسْتَمِعْ:** the whole surah is recited by Sheikh Al-Husary (Al-Muallim), and each verse is highlighted as it is recited.
+- **🔁 آيَةً آيَةً:** the sheikh recites one verse, then it's the child's turn («دَوْرُكَ»). In the parent corner you choose how it moves on: a button, automatically, or by microphone (the next verse plays when he stops talking). You can also set the number of repetitions and turn «الربط» (linking the verses) on or off.
+- **Parent corner:** mark each surah as not started / in progress / memorized ✅. A "download all the audio" button makes it work offline.
+- Audio needs internet the first time. Each verse is then kept on the device.
+
 ## Updating the app later
 
 Upload the changed files to the same repository using **Add file → Upload files**, then **Commit**. The devices pick up the new version the next time the app is opened online, sometimes on the second opening.
