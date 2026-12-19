@@ -1,0 +1,16 @@
+{
+  "name": "Little Explorer",
+  "short_name": "Explorer",
+  "description": "A picture-first learning app for young children. Module 1: flags of the world.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#e9f6ff",
+  "theme_color": "#3A86FF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

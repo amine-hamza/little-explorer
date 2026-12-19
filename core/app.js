@@ -1,0 +1,192 @@
+// Learning hub shell: splash, router, home screen, top bar and parent corner.
+import { store, save, saveNow, moduleState, resetModule, resetAll } from './store.js';
+import { t, lang, LANGS, applyDir, speechLang } from './i18n.js';
+import { speak, stopSpeech, unlockSpeech, hasVoiceFor, hasSpeech } from './speech.js';
+import { sfx } from './sfx.js';
+import { el, confetti, holdButton, flyStar, sleep, shuffle } from './ui.js';
+import { MODULES } from '../modules/registry.js';
+
+const view = document.getElementById('view');
+const topbar = document.getElementById('topbar');
+const loaded = {};        // module id -> module code
+let current = null;       // currently rendered module
+let backTarget = null;
+let promptText = null;
+
+// ---------- Core API handed to every module ----------
+export const core = {
+  store, save, moduleState, t, lang, speak, stopSpeech, sfx, el, confetti, sleep, shuffle, flyStar,
+  go(hash) { location.hash = hash; },
+  setBack(hash) { backTarget = hash; renderTopbar(); },
+  /** Set the spoken instruction for the current screen (replayable with the 🔊 button). */
+  prompt(text, speakNow = true) {
+    promptText = text;
+    renderTopbar();
+    return speakNow ? speak(text) : Promise.resolve();
+  },
+  addStars(n, fromEl) {
+    store.stars += n;
+    save();
+    if (fromEl) flyStar(fromEl);
+    setTimeout(renderTopbar, fromEl ? 700 : 0);
+  },
+  refreshTopbar: () => renderTopbar(),
+};
+window.__core = core; // handy for debugging / tests
+
+// ---------- Top bar ----------
+function renderTopbar() {
+  topbar.replaceChildren(
+    backTarget != null
+      ? el('button.icon-btn.back', { type: 'button', 'aria-label': 'back', onclick: () => { sfx.tap(); stopSpeech(); core.go(backTarget); } }, el('span.arrow', '⬅'))
+      : el('span.icon-btn.placeholder'),
+    promptText
+      ? el('button.icon-btn.replay', { type: 'button', 'aria-label': 'repeat', onclick: () => speak(promptText) }, '🔊')
+      : el('span.icon-btn.placeholder'),
+    el('div.star-count', { 'aria-label': 'stars' }, '⭐', el('b', store.stars)),
+  );
+}
+
+// ---------- Router ----------
+async function route() {
+  stopSpeech();
+  const segs = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+  promptText = null;
+  if (!segs.length) {
+    if (current && current.stop) current.stop();
+    current = null;
+    return renderHub();
+  }
+  const def = MODULES.find(m => m.id === segs[0] && m.enabled);
+  if (!def) return core.go('#/');
+  try {
+    if (!loaded[def.id]) {
+      view.replaceChildren(el('div.loading', el('div.spinner', def.icon)));
+      const mod = await def.load();
+      await mod.init(core);
+      loaded[def.id] = mod;
+    }
+    const mod = loaded[def.id];
+    if (current && current !== mod && current.stop) current.stop();
+    current = mod;
+    view.replaceChildren();
+    view.className = 'view mod-' + def.id;
+    await mod.render(segs.slice(1), view, core);
+  } catch (e) {
+    console.error(e);
+    view.replaceChildren(el('div.error', '😕', el('small', String(e && e.message || e))));
+  }
+}
+
+// ---------- Home (hub) ----------
+function renderHub() {
+  view.className = 'view hub';
+  backTarget = null;
+  const name = store.settings.name;
+  const tiles = MODULES.map(m => el('button.tile' + (m.enabled ? '' : '.locked'), {
+    type: 'button',
+    style: { '--c': m.color },
+    'data-module': m.id,
+    onclick: () => {
+      sfx.tap();
+      if (m.enabled) core.go('#/' + m.id);
+      else speak(m.title[lang()] + '. ' + t('comingSoon'));
+    },
+  }, el('span.tile-icon', m.icon), m.enabled ? null : el('span.tile-lock', '🔒'),
+     store.settings.showText ? el('span.tile-label', m.title[lang()]) : null));
+
+  view.replaceChildren(
+    el('div.hub-hello', el('span.wave', '👋'), name ? el('span.hub-name', name) : null),
+    el('div.tiles', tiles),
+    el('div.parent-corner', holdButton('🔒', 2500, openParent)),
+  );
+  core.prompt([name ? t('hello', { name }) : t('helloNoName'), t('chooseGame')]);
+}
+
+// ---------- Parent corner ----------
+function openParent() {
+  sfx.good();
+  stopSpeech();
+  const overlay = el('div.parent-overlay');
+  const close = () => { overlay.remove(); saveNow(); route(); };
+
+  const voiceInfo = code => hasVoiceFor(LANGS.find(l => l.id === code).speech)
+    ? el('span.ok', '🔊 ✓')
+    : el('span.warn', '⚠️ voice missing');
+
+  const langRow = el('div.p-row.langs', LANGS.map(l => el('button.p-lang' + (lang() === l.id ? '.on' : ''), {
+    type: 'button',
+    onclick: () => {
+      store.settings.lang = l.id; saveNow(); applyDir();
+      overlay.remove(); openParent();
+      speak(l.id === 'ar' ? 'مرحبًا!' : l.id === 'fr' ? 'Bonjour !' : 'Hello!');
+    },
+  }, el('b', l.label), voiceInfo(l.id))));
+
+  const nameInput = el('input.p-input', { type: 'text', value: store.settings.name, placeholder: 'Name / Prénom / الاسم', maxlength: 20 });
+  nameInput.addEventListener('input', () => { store.settings.name = nameInput.value.trim(); save(); });
+
+  const toggle = (key, label) => {
+    const cb = el('input', { type: 'checkbox' });
+    cb.checked = !!store.settings[key];
+    cb.addEventListener('change', () => { store.settings[key] = cb.checked; save(); });
+    return el('label.p-toggle', cb, el('span', label));
+  };
+
+  const modulePanels = el('div.p-modules');
+  for (const m of MODULES.filter(m => m.enabled)) {
+    const box = el('section.p-card', el('h3', m.icon + ' ' + m.title[lang()]));
+    modulePanels.append(box);
+    (async () => {
+      if (!loaded[m.id]) { const mod = await m.load(); await mod.init(core); loaded[m.id] = mod; }
+      loaded[m.id].parentPanel?.(box, core, { reset: () => { resetModule(m.id); loaded[m.id].onReset?.(); } });
+    })();
+  }
+
+  overlay.append(el('div.parent-panel', { dir: 'ltr' },
+    el('div.p-head', el('h2', '🔓 Parents'), el('button.icon-btn', { type: 'button', onclick: close, 'aria-label': 'close' }, '✖')),
+    el('section.p-card',
+      el('h3', '🗣️ Language / Langue / اللغة'), langRow,
+      hasSpeech() ? null : el('p.warn', 'This browser has no speech. Use Safari (iPad) or Chrome (Android).'),
+      el('p.hint', 'If a voice is missing: iPad → Settings › Accessibility › Spoken Content › Voices. Android → Settings › Text-to-speech › Google › Install voice data.'),
+    ),
+    el('section.p-card',
+      el('h3', '🧒 Child'), nameInput,
+      toggle('sound', 'Sound effects / Effets sonores'),
+      toggle('showText', 'Show written names (for reading practice) / Afficher les noms écrits'),
+    ),
+    modulePanels,
+    el('section.p-card.danger',
+      el('h3', '♻️ Reset'),
+      el('button.p-btn.red', { type: 'button', onclick: () => {
+        if (confirm('Erase ALL progress and stars on this device? / Effacer toute la progression ?')) { resetAll(); location.reload(); }
+      } }, 'Erase everything / Tout effacer'),
+    ),
+    el('p.hint', 'Tip: add this app to the home screen — iPad: Share › Add to Home Screen. Android: ⋮ › Add to Home screen / Install app.'),
+  ));
+  document.body.append(overlay);
+}
+
+// ---------- Splash (needed on iPad so sound can start after a tap) ----------
+function splash() {
+  const s = el('div.splash', el('button.splash-btn', { type: 'button', 'aria-label': 'start' }, el('span.globe', '🌍'), el('span.play', '▶')));
+  s.querySelector('button').addEventListener('click', () => {
+    unlockSpeech();
+    sfx.unlock();
+    sfx.good();
+    s.classList.add('gone');
+    setTimeout(() => s.remove(), 400);
+    route();
+  });
+  document.body.append(s);
+}
+
+// ---------- Boot ----------
+applyDir();
+renderTopbar();
+window.addEventListener('hashchange', route);
+splash();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
