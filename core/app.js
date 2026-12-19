@@ -73,6 +73,7 @@ async function route() {
     view.removeAttribute('dir');
     view.removeAttribute('lang');
     view.className = 'view mod-' + def.id;
+    document.body.dataset.module = def.id;
     await mod.render(segs.slice(1), view, core);
   } catch (e) {
     console.error(e);
@@ -83,6 +84,7 @@ async function route() {
 // ---------- Home (hub) ----------
 function renderHub() {
   view.className = 'view hub';
+  document.body.dataset.module = 'hub';
   view.removeAttribute('dir');
   view.removeAttribute('lang');
   applyDir();
@@ -132,7 +134,7 @@ function openParent() {
   const voiceBox = el('div.p-voices');
   const renderVoices = () => {
     const langsShown = [...new Set([lang(), 'ar'])];
-    voiceBox.replaceChildren(el('h3', '🎙️ Voice / Voix / الصوت'));
+    voiceBox.replaceChildren(el('h3', '🎙️ Voix masculine / Male voice / الصوت'));
     for (const id of langsShown) {
       const L = LANGS.find(l => l.id === id);
       const list = voicesFor(L.speech);
@@ -180,8 +182,13 @@ function openParent() {
     el('section.p-card',
       el('h3', '🗣️ Language / Langue / اللغة'), langRow,
       hasSpeech() ? null : el('p.warn', 'This browser has no speech. Use Safari (iPad) or Chrome (Android).'),
+      el('p.hint', 'If a voice is missing: iPad → Settings › Accessibility › Spoken Content › Voices. Android → Settings › Text-to-speech › Google › Install voice data.'),
+    ),
+    el('section.p-card.p-voice-card',
       voiceBox,
-      el('p.hint', 'Tap a voice to hear it and choose it (a male voice is chosen by default when the device has one). If a voice is missing: iPad → Settings › Accessibility › Spoken Content › Voices. Android → Settings › Text-to-speech › Google › Install voice data.'),
+      el('p.hint', 'Voix masculine : touchez une voix pour l’écouter et la choisir. / Male voice: tap a voice to hear and pick it.'),
+      el('p.hint', '📱 Android : Chrome utilise la voix choisie dans Android. Paramètres › Système › Langues › Synthèse vocale (Text-to-speech) › Google › ⚙️ › Installer les données vocales › Arabe (puis Français) › choisissez une voix d’homme (écoutez-les avec ▶). Revenez ici et touchez la voix.'),
+      el('p.hint', '🍎 iPad : Réglages › Accessibilité › Contenu énoncé › Voix › Arabe › « Maged » (voix d’homme) ; Français › « Thomas ». Puis choisissez-la ici.'),
     ),
     el('section.p-card',
       el('h3', '🧒 Child'), nameInput,

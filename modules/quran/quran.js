@@ -11,9 +11,7 @@ const PALETTE = ['#2a9d8f', '#e76f51', '#3A86FF', '#9b5de5', '#f4a261', '#00b4d8
 
 let C, DATA, state;
 let token = 0;
-let player = null;     // the single <audio> element (reused: needed on iPad)
 let mic = null;        // microphone voice-activity detector (created on demand)
-const urls = new Map();
 
 const pad3 = n => String(n).padStart(3, '0');
 const arNum = n => Number(n).toLocaleString('ar-EG');
@@ -49,63 +47,107 @@ export function stop() {
   applyDir();
 }
 
-// ---------- Audio ----------
-function getPlayer() {
-  if (!player) {
-    player = new Audio();
-    player.preload = 'auto';
-  }
-  return player;
+// ---------- Audio (Web Audio: silences trimmed, verses chained without gaps) ----------
+// Each Al-Husary verse file ends with 2.5–4 s of silence: we detect the recited part and play only that.
+// 114:6 (end of the Quran) also contains «صدق الله العظيم» after a pause: it is cut.
+const GAP = 0.3;            // natural pause kept between two verses (seconds)
+let actx = null;            // AudioContext
+let current = null;         // currently playing source
+const decoded = new Map();  // key 'S:A' -> {buf, start, end}  (small LRU)
+const pending = new Map();
+
+function ctx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  return actx;
 }
-const SILENT = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABAAAAlgAenp6enp6enp6enp6enp6enp6enp6enp6pqampqampqampqampqampqampqampqamptPT09PT09PT09PT09PT09PT09PT09PT09P/////////////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCcQAAAAAAAAJY+/rsqgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
-/** Call synchronously inside a tap: lets later play() calls start after downloads (needed on iPad). */
+/** Call synchronously inside a tap (iPad needs a user gesture to start sound). */
 function unlockPlayer() {
-  const p = getPlayer();
-  try { p.src = SILENT; const pr = p.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ }
+  const c = ctx();
+  if (c.state === 'suspended') c.resume();
+  try { const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch (e) { /* ignore */ }
 }
 function stopAudio() {
-  if (player) { player.pause(); player.onended = null; player.onerror = null; }
+  if (current) { try { current.onended = null; current.stop(); } catch (e) { /* already stopped */ } current = null; }
 }
 
-/** Returns a playable URL for a verse: from the device cache, else downloaded once and kept. */
-async function verseSrc(s, a) {
+async function verseBytes(s, a) {
   const url = audioUrl(s, a);
-  if (urls.has(url)) return urls.get(url);
-  try {
-    const cache = await caches.open(AUDIO_CACHE);
-    let res = await cache.match(url);
-    if (!res) {
-      res = await fetch(url, { mode: 'cors' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      await cache.put(url, res.clone());
-    }
-    const obj = URL.createObjectURL(await res.blob());
-    urls.set(url, obj);
-    return obj;
-  } catch (e) {
-    return url; // fall back to streaming
+  const cache = await caches.open(AUDIO_CACHE).catch(() => null);
+  let res = cache && await cache.match(url);
+  if (!res) {
+    res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (cache) await cache.put(url, res.clone()).catch(() => {});
   }
+  return res.arrayBuffer();
 }
-function prefetch(list) { list.forEach(([s, a]) => verseSrc(s, a)); }
+
+/** Finds where the recitation starts and ends (energy above a threshold). */
+function speechBounds(buf, s, a) {
+  const d = buf.getChannelData(0), sr = buf.sampleRate, win = Math.round(sr * 0.05);
+  const rms = [];
+  for (let i = 0; i + win <= d.length; i += win) {
+    let sum = 0;
+    for (let j = i; j < i + win; j += 2) sum += d[j] * d[j];
+    rms.push(Math.sqrt(sum / (win / 2)));
+  }
+  const max = Math.max(...rms, 1e-6), thr = max * 0.05;
+  const segs = [];
+  let cur = null;
+  rms.forEach((v, k) => {
+    const t = k * 0.05;
+    if (v > thr) { if (!cur) cur = [t, t]; cur[1] = t + 0.05; }
+    else if (cur && t - cur[1] > 0.4) { segs.push(cur); cur = null; }
+  });
+  if (cur) segs.push(cur);
+  if (!segs.length) return { start: 0, end: buf.duration };
+  let last = segs[segs.length - 1];
+  if (s === 114 && a === 6 && segs.length >= 2) last = segs[0]; // drop «صدق الله العظيم»
+  return { start: Math.max(0, segs[0][0] - 0.08), end: Math.min(buf.duration, last[1] + 0.25) };
+}
+
+function loadVerse(s, a) {
+  const key = s + ':' + a;
+  if (decoded.has(key)) { const v = decoded.get(key); decoded.delete(key); decoded.set(key, v); return Promise.resolve(v); }
+  if (pending.has(key)) return pending.get(key);
+  const pr = (async () => {
+    const bytes = await verseBytes(s, a);
+    const buf = await new Promise((res, rej) => ctx().decodeAudioData(bytes, res, rej));
+    const v = Object.assign({ buf }, speechBounds(buf, s, a));
+    decoded.set(key, v);
+    while (decoded.size > 24) decoded.delete(decoded.keys().next().value);
+    return v;
+  })().finally(() => pending.delete(key));
+  pending.set(key, pr);
+  return pr;
+}
+function prefetch(list) { list.forEach(([s, a]) => loadVerse(s, a).catch(() => {})); }
 
 /** Plays one verse. Resolves 'ok' when it ended, 'cancel' if interrupted, 'error' if the audio could not play. */
 const lastDur = {};
 async function playVerse(s, a, my) {
-  const p = getPlayer();
-  const src = await verseSrc(s, a);
+  let v;
+  try { v = await loadVerse(s, a); } catch (e) { return my === token ? 'error' : 'cancel'; }
   if (my !== token) return 'cancel';
+  const c = ctx();
+  if (c.state === 'suspended') { try { await c.resume(); } catch (e) { /* ignore */ } }
+  stopAudio();
+  const len = Math.max(0.2, v.end - v.start);
+  lastDur[s + ':' + a] = len;
   return new Promise(resolve => {
-    stopAudio();
+    const src = c.createBufferSource();
+    src.buffer = v.buf;
+    src.connect(c.destination);
     let settled = false;
-    const done = v => { if (!settled) { settled = true; resolve(my === token ? v : 'cancel'); } };
-    p.src = src;
-    p.onended = () => { if (isFinite(p.duration)) lastDur[s + ':' + a] = p.duration; done('ok'); };
-    p.onerror = () => done('error');
-    const pr = p.play();
-    if (pr && pr.catch) pr.catch(err => done(err && err.name === 'AbortError' ? 'cancel' : 'error'));
+    const done = r => { if (!settled) { settled = true; clearTimeout(guard); resolve(my === token ? r : 'cancel'); } };
+    src.onended = () => { if (current === src) current = null; done('ok'); };
+    const guard = setTimeout(() => done('ok'), (len + 2) * 1000); // safety net
+    current = src;
+    try { src.start(0, v.start, len); } catch (e) { done('error'); }
   });
 }
-const verseDuration = () => (player && isFinite(player.duration) ? player.duration : 5);
+const verseDuration = (s, a) => lastDur[s + ':' + a] || 4;
+const gap = () => C.sleep(GAP * 1000);
 
 // ---------- Microphone: detects when the child starts and stops speaking ----------
 class VoiceDetector {
@@ -297,13 +339,13 @@ function surahScreen(root, s) {
       prefetch(seq.slice(k + 1, k + 3));
       highlight(hi);
       if (halt(await playVerse(sn, an, token), r)) return;
+      if (k < seq.length - 1) await gap();
     }
     clear();
     setPlaying(false);
     state.listen[s.n] = (state.listen[s.n] || 0) + 1;
     if (!state.st[s.n]) state.st[s.n] = 1;
     C.save();
-    C.addStars(1, btnListen);
     C.confetti(['⭐', '✨', '🌙']);
     say('أحسنت!');
   };
@@ -332,13 +374,14 @@ function surahScreen(root, s) {
         again = false;
         for (let k = 0; k < reps; k++) {
           if (i + 2 <= s.verses.length) prefetch([[s.n, i + 2]]);
+          if (i + 3 <= s.verses.length) prefetch([[s.n, i + 3]]);
           highlight(i);
           if (halt(await playVerse(s.n, i + 1, token), r)) return;
-          if (k < reps - 1) await C.sleep(500);
+          if (k < reps - 1) await C.sleep(700);
         }
         // 2) child's turn
         highlight(i, 'turn');
-        const res = await childTurn(r, verseDuration(), !replayedForSilence);
+        const res = await childTurn(r, verseDuration(s.n, i + 1), !replayedForSilence);
         if (res === 'cancel' || !isLive(r)) return;
         if (res === 'silent') { replayedForSilence = true; again = true; }
         if (res === 'again') again = true;
@@ -350,6 +393,7 @@ function surahScreen(root, s) {
           highlight(j);
           verseEls[j].classList.add('link');
           if (halt(await playVerse(s.n, j + 1, token), r)) return;
+          if (j < i) await gap();
         }
         verseEls.forEach(e => e.classList.remove('link'));
         for (let j = from; j <= i; j++) verseEls[j].classList.add('turn');
@@ -365,7 +409,6 @@ function surahScreen(root, s) {
     setPlaying(false);
     state.listen[s.n] = (state.listen[s.n] || 0) + 1;
     C.save();
-    C.addStars(2, btnPractice);
     C.confetti(['⭐', '🌟', '✨', '🌙']);
     C.sfx.win();
     say('ما شاء الله! أحسنت!');
@@ -383,17 +426,18 @@ function surahScreen(root, s) {
       const btnStopTurn = el('button.q-stop-turn', { type: 'button', 'aria-label': 'قف', onclick: () => { C.sfx.tap(); stopAll(); } }, '⏹');
       const label = el('div.q-turn-lb', 'دَوْرُكَ');
       if (mode === 'auto') {
-        const ring = el('div.q-count', { style: { animationDuration: Math.max(3, seconds * 1.5 + 1) + 's' } });
+        const wait = Math.max(2.5, seconds * 1.15 + 1);
+        const ring = el('div.q-count', { style: { animationDuration: wait + 's' } });
         turn.replaceChildren(face, label, ring, el('div.q-turn-btns', btnAgain), btnStopTurn);
-        const ms = Math.max(3, seconds * 1.5 + 1) * 1000;
+        const ms = wait * 1000;
         const t0 = Date.now();
-        const wait = () => {
+        const tick = () => {
           if (!isLive(r)) return finish('cancel');
           if (turn.hidden) return; // already finished by a button
           if (Date.now() - t0 >= ms) return finish('next');
-          setTimeout(wait, 150);
+          setTimeout(tick, 100);
         };
-        wait();
+        tick();
       } else if (mode === 'mic' && mic && mic.stream) {
         const meter = el('div.q-meter', el('span'));
         turn.replaceChildren(face, label, meter, el('div.q-turn-btns', btnAgain, btnNext), btnStopTurn);

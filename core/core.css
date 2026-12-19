@@ -107,3 +107,7 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .p-voice { padding: 10px 12px; border-radius: 10px; border: 2px solid #dde3ee; font-size: 14px; }
 .p-voice.on { border-color: #3A86FF; background: #eaf2ff; font-weight: 700; }
 .p-voice-lang { width: 100%; font-weight: 700; font-size: 14px; margin-top: 6px; }
+.p-voice-card { border: 3px solid #3A86FF; }
+.p-voice-card .p-voices { margin-top: 0; }
+/* Stars belong to the flags game: only shown there */
+body:not([data-module="flags"]) .star-count { visibility: hidden; }
