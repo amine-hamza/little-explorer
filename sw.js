@@ -1,5 +1,5 @@
 // Service worker: caches the whole app so it works offline after the first visit.
-const VERSION = 'explorer-2d26c11485';
+const VERSION = 'explorer-a0d2ad1245';
 const FILES = [
 "./",
 "./core/app.js",

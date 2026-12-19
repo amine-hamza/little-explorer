@@ -17,11 +17,13 @@ export const store = {
 };
 
 let timer = null;
+let frozen = false;   // set during a full reset so nothing is written back before the reload
 export function save() {
   clearTimeout(timer);
   timer = setTimeout(saveNow, 150);
 }
 export function saveNow() {
+  if (frozen) return;
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* ignore */ }
 }
 
@@ -37,6 +39,8 @@ export function resetModule(id) {
 }
 
 export function resetAll() {
+  frozen = true;
+  clearTimeout(timer);
   try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
 }
 

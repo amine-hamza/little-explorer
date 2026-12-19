@@ -887,7 +887,7 @@ export function parentPanel(box, core, { reset }) {
     el('div',
       el('button.p-btn', { type: 'button', onclick: () => { state.u = Math.min(DATA.length, state.u + PACK); C.save(); box.replaceChildren(el('h3', '🚩 Flags')); parentPanel(box, core, { reset }); } }, '+6 flags'),
       el('button.p-btn', { type: 'button', onclick: () => { state.u = DATA.length; C.save(); box.replaceChildren(el('h3', '🚩 Flags')); parentPanel(box, core, { reset }); } }, 'Unlock all 195 / Tout débloquer'),
-      el('button.p-btn.red', { type: 'button', onclick: () => { if (confirm('Reset flags progress? / Réinitialiser les drapeaux ?')) { reset(); box.replaceChildren(el('h3', '🚩 Flags')); parentPanel(box, core, { reset }); } } }, 'Reset flags / Réinitialiser'),
+      el('button.p-btn.red', { type: 'button', onclick: () => { if (confirm('Reset flags progress and stars? / Réinitialiser les drapeaux et les étoiles ?')) { reset(); core.store.stars = 0; core.save(); core.refreshTopbar(); box.replaceChildren(el('h3', '🚩 Flags')); parentPanel(box, core, { reset }); } } }, 'Reset flags + stars / Réinitialiser drapeaux + étoiles'),
     ),
   );
 }
