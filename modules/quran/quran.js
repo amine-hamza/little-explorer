@@ -599,8 +599,7 @@ function surahScreen(root, s) {
     finishRun('big');
   }
 
-  // 🧩 Complete the verse: the sheikh recites only the beginning, the child continues,
-  // then the sheikh recites the whole verse so the child can check.
+  // 🧩 Complete the verse: the sheikh recites only the beginning, the child continues, then next verse.
   async function runHint(at, noBasmala) {
     const r = ++run;
     setPlaying(true, 'hint');
@@ -623,9 +622,7 @@ function surahScreen(root, s) {
         if (res === 'silent') { replayedForSilence = true; again = true; }
         if (res === 'again') again = true;
       }
-      // the whole verse, to check
-      highlight(i);
-      if (await halt(await playVerse(s.n, i + 1, token), r)) return;
+      // the child has completed the verse: straight on to the next one
       if (i < s.verses.length - 1 && await pauseGap(r)) return;
     }
     finishRun('big');
@@ -706,7 +703,7 @@ export function parentPanel(box, core, { reset }) {
       el('div.q-p-row', el('b', 'Répétitions du cheikh / التكرار : '), ...[1, 2, 3, 5].map(n => opt('reps', n, '×' + n))),
       el('div.q-p-row', el('b', 'الربط (relier les versets) : '), opt('rabt', true, 'Activé / مفعّل'), opt('rabt', false, 'Désactivé / معطّل')),
       el('div.q-p-row', el('b', 'Vitesse de lecture / سرعة التلاوة : '), ...[1, 1.25, 1.5].map(v => opt('speed', v, '×' + v))),
-      el('p.hint', 'Modes pour l’enfant : ▶ écouter la sourate · 🔁 verset par verset (répéter après le cheikh) · 🧩 «أَكْمِلْ» : le cheikh récite le début du verset, l’enfant continue, puis le cheikh récite le verset entier. Touchez un verset (à l’arrêt) pour commencer à partir de ce verset 📍.'),
+      el('p.hint', 'Modes pour l’enfant : ▶ écouter la sourate · 🔁 verset par verset (répéter après le cheikh) · 🧩 «أَكْمِلْ» : le cheikh récite le début du verset, l’enfant continue, puis on passe au verset suivant. Touchez un verset (à l’arrêt) pour commencer à partir de ce verset 📍.'),
       el('h4.q-p-sub', '✅ Mémorisation (par verset) — touchez ▾ pour cocher les versets mémorisés'),
     );
 
