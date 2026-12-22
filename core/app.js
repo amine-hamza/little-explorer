@@ -6,6 +6,7 @@ import { sfx } from './sfx.js';
 import { el, confetti, holdButton, flyStar, sleep, shuffle } from './ui.js';
 import { MODULES } from '../modules/registry.js';
 
+export const APP_VERSION = 'v9';
 const view = document.getElementById('view');
 const topbar = document.getElementById('topbar');
 const loaded = {};        // module id -> module code
@@ -133,6 +134,7 @@ function renderHub() {
       name ? el('span.hub-name', name) : null),
     el('div.tiles', tiles),
     el('div.parent-corner', holdButton('🔒', 2500, openParent)),
+    el('div.app-version', APP_VERSION),
   );
   core.prompt([name ? t('hello', { name }) : t('helloNoName'), t('chooseGame')]);
 }
@@ -222,7 +224,7 @@ function openParent() {
   }
 
   overlay.append(el('div.parent-panel', { dir: 'ltr' },
-    el('div.p-head', el('h2', '🔓 Parents'), el('button.icon-btn', { type: 'button', onclick: close, 'aria-label': 'close' }, '✖')),
+    el('div.p-head', el('h2', '🔓 Parents · ' + APP_VERSION), el('button.icon-btn', { type: 'button', onclick: close, 'aria-label': 'close' }, '✖')),
     el('section.p-card',
       el('h3', '🗣️ Language / Langue / اللغة'), langRow,
       hasSpeech() ? null : el('p.warn', 'This browser has no speech. Use Safari (iPad) or Chrome (Android).'),

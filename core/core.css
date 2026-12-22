@@ -126,3 +126,4 @@ body:not([data-module="flags"]) .star-count { visibility: hidden; }
   .hub-hello { flex-direction: row; }
   .hub-photo { width: 24vmin; height: 24vmin; border-width: 5px; }
 }
+.app-version { position: absolute; bottom: 14px; inset-inline-start: 16px; font: 600 14px system-ui, sans-serif; color: #8a97b1; background: rgba(255,255,255,.7); padding: 3px 10px; border-radius: 10px; }

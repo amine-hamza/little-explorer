@@ -36,7 +36,7 @@ export async function init(core) {
 
 function loadState() {
   state = C.moduleState('quran', { st: {}, listen: {}, mv: {}, opts: { mode: 'button', reps: 1, rabt: true }, cele: [] });
-  state.opts = Object.assign({ mode: 'button', reps: 1, rabt: true, speed: 1 }, state.opts);
+  state.opts = Object.assign({ mode: 'button', reps: 1, rabt: true, speed: 1, sens: 'high' }, state.opts);
   state.cele = state.cele || [];
   state.mv = state.mv || {};      // memorized verses: { surah: [verse indexes] }
   // older versions only had a status per surah: an approved surah = all its verses memorized
@@ -127,20 +127,20 @@ function speechBounds(buf, s, a) {
   let last = segs[segs.length - 1];
   if (s === 114 && a === 6 && segs.length >= 2) last = segs[0]; // drop «صدق الله العظيم»
   const start = Math.max(0, segs[0][0] - 0.08), end = Math.min(buf.duration, last[1] + 0.25);
-  // «أَكْمِلْ» mode: find a short dip of energy (a break between two words) after about 35% of the verse
-  const len = end - start, k0 = Math.round((start + Math.max(1.0, len * 0.3)) / 0.05), k1 = Math.round((start + len * 0.7) / 0.05);
+  // «أَكْمِلْ» mode: find a short dip of energy (a break between two words) early in the verse (first word or two)
+  const len = end - start, k0 = Math.round((start + Math.max(0.5, len * 0.15)) / 0.05), k1 = Math.round((start + len * 0.5) / 0.05);
   const low = max * 0.12;
   let cut = null;
   for (let k = k0; k < Math.min(k1, rms.length - 2); k++) {
     if (rms[k] < low && rms[k + 1] < low) { cut = (k + 1) * 0.05; break; }
   }
   if (cut === null) {
-    // no clear break: take the quietest moment around 40%
+    // no clear break: take the quietest moment in the first half
     let best = null;
     for (let k = k0; k < Math.min(k1, rms.length); k++) if (best === null || rms[k] < rms[best]) best = k;
-    cut = best !== null ? best * 0.05 + 0.05 : start + len * 0.4;
+    cut = best !== null ? best * 0.05 + 0.05 : start + len * 0.25;
   }
-  return { start, end, cut: Math.min(end, Math.max(start + 0.8, cut)) };
+  return { start, end, cut: Math.min(end, Math.max(start + 0.5, cut)) };
 }
 
 function loadVerse(s, a) {
@@ -233,6 +233,9 @@ const verseDuration = (s, a) => lastDur[s + ':' + a] || 4;
 const gap = () => C.sleep(GAP * 1000);
 
 // ---------- Microphone: detects when the child starts and stops speaking ----------
+// Sensitivity (parent corner): how much louder than the background noise the child must speak.
+const MIC_SENS = { high: [1.5, 0.0015], medium: [2.2, 0.003], low: [3, 0.006] };
+const micSens = () => MIC_SENS[(state && state.opts.sens) || 'high'] || MIC_SENS.high;
 class VoiceDetector {
   // Echo cancellation / noise suppression switch phones to "call" mode (earpiece, quiet sound): turned off.
   // The microphone is only open during the child's turn, so the sheikh's voice is never picked up.
@@ -273,19 +276,21 @@ class VoiceDetector {
       const tick = () => {
         if (!isAlive() || !this.stream) return resolve('cancel');
         const now = performance.now(), lv = this.level();
-        // adaptive background-noise level (follows the quietest moments)
-        floor = floor === null ? lv : (lv < floor ? lv : floor * 0.995 + lv * 0.005);
+        const [factor, minimum] = micSens();
+        // adaptive background-noise level: follows the quiet moments only (not the child's voice)
+        if (floor === null || lv < floor) floor = lv;
+        else if (lv < floor * factor) floor = floor * 0.99 + lv * 0.01;
         if (now - t0 < 300) return requestAnimationFrame(tick);
-        const thr = Math.max(floor * 3, 0.006);
+        const thr = Math.max(floor * factor, minimum);
         onLevel && onLevel(Math.min(1, lv / (thr * 3)));
         if (lv > thr) {
           quietSince = 0;
           if (!aboveSince) aboveSince = now;
-          if (now - aboveSince > 200) spoke = true;
+          if (now - aboveSince > 120) spoke = true;
         } else {
           aboveSince = 0;
           if (spoke && !quietSince) quietSince = now;
-          if (spoke && now - quietSince > 1200) return resolve('done');
+          if (spoke && now - quietSince > 900) return resolve('done');
         }
         if (!spoke && now - t0 > 8000) return resolve('silent');
         if (now - t0 > 90000) return resolve('done');
@@ -521,11 +526,11 @@ function surahScreen(root, s) {
   btnPractice.onclick = () => { unlockPlayer(); C.sfx.tap(); runPractice(startFrom || 0); };
   btnHint.onclick = () => { unlockPlayer(); C.sfx.tap(); runHint(startFrom || 0); };
 
-  async function prepareMic(r) {
-    if (state.opts.mode !== 'mic') return true;
+  async function prepareMic(r, forHint) {
+    if (!forHint && state.opts.mode !== 'mic') return true;
     mic = mic || new VoiceDetector();
     const ok = await mic.start();          // asks permission once
-    if (!ok) { state.opts.mode = 'button'; C.save(); }
+    if (!ok) { mic = null; if (!forHint) { state.opts.mode = 'button'; C.save(); } }
     else mic.pause();                      // only open during the child's turn (keeps loud speaker sound)
     return r === run;
   }
@@ -605,7 +610,7 @@ function surahScreen(root, s) {
     setPlaying(true, 'hint');
     curIndex = at;
     if (!state.st[s.n]) { state.st[s.n] = 1; C.save(); }
-    if (!(await prepareMic(r))) return;
+    if (!(await prepareMic(r, true))) return;
     if (!noBasmala && await basmalaFirst(at, r)) return;
     for (let i = at; i < s.verses.length; i++) {
       curIndex = i;
@@ -630,7 +635,7 @@ function surahScreen(root, s) {
 
   /** The child's turn: waits according to the chosen mode. Resolves 'next' | 'again' | 'silent' | 'cancel'. */
   function childTurn(r, seconds, allowSilentReplay, labelText) {
-    const mode = state.opts.mode;
+    const mode = kind === 'hint' && mic ? 'mic' : state.opts.mode;
     turn.hidden = false;
     return new Promise(async resolve => {
       const finish = v => { turn.hidden = true; resolve(v); };
@@ -703,7 +708,9 @@ export function parentPanel(box, core, { reset }) {
       el('div.q-p-row', el('b', 'Répétitions du cheikh / التكرار : '), ...[1, 2, 3, 5].map(n => opt('reps', n, '×' + n))),
       el('div.q-p-row', el('b', 'الربط (relier les versets) : '), opt('rabt', true, 'Activé / مفعّل'), opt('rabt', false, 'Désactivé / معطّل')),
       el('div.q-p-row', el('b', 'Vitesse de lecture / سرعة التلاوة : '), ...[1, 1.25, 1.5].map(v => opt('speed', v, '×' + v))),
-      el('p.hint', 'Modes pour l’enfant : ▶ écouter la sourate · 🔁 verset par verset (répéter après le cheikh) · 🧩 «أَكْمِلْ» : le cheikh récite le début du verset, l’enfant continue, puis on passe au verset suivant. Touchez un verset (à l’arrêt) pour commencer à partir de ce verset 📍.'),
+      el('div.q-p-row', el('b', 'Sensibilité du micro / حساسية الميكروفون : '),
+        opt('sens', 'high', '🔊 Haute (voix douce)'), opt('sens', 'medium', 'Moyenne'), opt('sens', 'low', 'Basse (pièce bruyante)')),
+      el('p.hint', 'Modes pour l’enfant : ▶ écouter la sourate · 🔁 verset par verset (répéter après le cheikh) · 🧩 «أَكْمِلْ» : le cheikh récite le début du verset, l’enfant continue ; dès qu’il s’arrête de parler, on passe au verset suivant (le micro est utilisé automatiquement dans ce mode). Touchez un verset (à l’arrêt) pour commencer à partir de ce verset 📍.'),
       el('h4.q-p-sub', '✅ Mémorisation (par verset) — touchez ▾ pour cocher les versets mémorisés'),
     );
 
