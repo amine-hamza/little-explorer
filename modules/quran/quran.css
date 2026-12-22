@@ -16,14 +16,14 @@
 .q-node:active .q-circle { transform: scale(.92); }
 .q-circle { position: relative; z-index: 1; width: 104px; height: 104px; border-radius: 50%; background: var(--c); box-shadow: 0 7px 0 rgba(0,0,0,.18), 0 12px 22px rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center; transition: transform .12s; border: 5px solid #fff; }
 .q-num { color: #fff; font-size: 40px; line-height: 1; text-shadow: 0 2px 0 rgba(0,0,0,.2); font-family: system-ui, sans-serif; font-weight: 800; }
-.q-ring { position: absolute; z-index: 0; top: -7px; width: 118px; height: 118px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 360deg), #eee6d6 0); }
+.q-ring { position: absolute; z-index: 0; top: -7px; width: 118px; height: 118px; border-radius: 50%; background: conic-gradient(#8fe0a9 calc(var(--p) * 360deg), #eee6d6 0); }
 .q-name { margin-top: 6px; font-size: 28px; line-height: 1.5; color: #1b2a41; background: rgba(255,255,255,.9); padding: 0 14px; border-radius: 14px; }
 .q-node.done .q-circle { background: #2bb673; box-shadow: 0 7px 0 #1e8a55, 0 12px 22px rgba(0,0,0,.12); }
 .q-node.done .q-ring { background: #2bb673; }
 .q-badge { position: absolute; z-index: 2; top: 62px; inset-inline-start: 2px; font-size: 30px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.2)); }
 .q-crown { position: absolute; z-index: 2; top: -26px; font-size: 34px; animation: float 2.4s ease-in-out infinite; }
 .q-node.next .q-circle { animation: pulse 1.6s ease-in-out infinite; }
-.q-node.next::after { content: '⭐'; position: absolute; z-index: 2; top: -8px; inset-inline-end: 6px; font-size: 30px; animation: pulse 1.2s infinite; }
+.q-node.next::after { content: '👈'; position: absolute; z-index: 2; top: -8px; inset-inline-end: 6px; font-size: 30px; animation: pulse 1.2s infinite; }
 .q-node.cele .q-circle { animation: pop .8s 3; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 
@@ -101,4 +101,56 @@
   .q-turn-lb { font-size: 30px; }
   .q-next, .q-again { width: 68px; height: 68px; font-size: 32px; }
   .q-stop-turn { width: 56px; height: 56px; }
+}
+
+/* v7: memorized verses, chosen start verse, «أَكْمِلْ» mode, pause / back controls */
+.q-v.mem { background: #e2f7e8; box-shadow: inset 0 -3px 0 #a8e6bd; }
+.q-v.mem .q-vn::after { content: ' ✓'; color: #2bb673; font-family: system-ui, sans-serif; font-size: .6em; }
+.q-v.start { outline: 3px dashed var(--c); outline-offset: 2px; }
+.q-v.start .q-vn::before { content: '📍'; font-size: .7em; }
+.q-v.hintv { background: #e8f0ff; box-shadow: 0 0 0 3px #7aa7ff; }
+.q-page.paused { filter: saturate(.6); }
+.q-btn.hint { background: linear-gradient(160deg, #8e7dff, #5a4fcf); }
+.q-ctl { width: 84px; height: 84px; border-radius: 50%; font-size: 38px; color: #fff; box-shadow: 0 7px 0 rgba(0,0,0,.18), 0 12px 22px rgba(0,0,0,.12); font-family: system-ui, sans-serif; }
+.q-ctl:active { transform: translateY(4px) scale(.95); }
+.q-ctl.stop { background: #e63946; }
+.q-ctl.pause { background: #4361ee; }
+.q-ctl.pause.on { background: #2bb673; animation: pulse 1.2s infinite; }
+.q-ctl.back { background: #f4a261; }
+.q-ctl[hidden] { display: none; }
+@media (orientation: portrait), (max-width: 700px) {
+  .q-bar { gap: 2.5vw; }
+  .q-btn { flex-direction: column; min-width: 0; flex: 1 1 0; max-width: 200px; height: 96px; padding: 4px 6px; gap: 0; border-radius: 26px; }
+  .q-btn .q-ic { font-size: 32px; }
+  .q-btn .q-lb { font-size: 22px; line-height: 1.5; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .q-ctl { width: 64px; height: 64px; font-size: 30px; }
+  .q-btn .q-lb { font-size: 22px; }
+  .q-btn { min-width: 110px; padding: 0 16px; }
+}
+/* parent: per-verse memorization */
+.q-p-sub { margin: 14px 0 4px; font-size: 15px; }
+.q-p-open { padding: 4px 8px; border-radius: 8px; background: #eef1f6; font-size: 13px; font-family: system-ui, sans-serif; white-space: nowrap; }
+.q-p-verses { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 8px 10px; background: #f7fbf8; border-radius: 8px; }
+.q-p-chip { min-width: 38px; height: 34px; padding: 0 8px; border-radius: 8px; border: 2px solid #dde3ee; font-size: 14px; font-family: system-ui, sans-serif; background: #fff; }
+.q-p-chip.on { background: #e2f7e8; border-color: #2bb673; font-weight: 700; }
+.q-p-chip.all { border-color: #2bb673; color: #1e8a55; }
+.q-p-chip.none { color: #c92a2a; }
+
+/* v7 fixes */
+.q-bar { align-items: center; }
+.q-btn { align-self: center; }
+.q-basmala { position: relative; z-index: 1; margin-bottom: 10px; }
+.q-ctl { animation: popin .3s; }
+@media (max-width: 500px) {
+  .q-turn { inset-inline: 2vw; padding: 8px 8px; gap: 8px; }
+  .q-turn-face { font-size: 44px; padding-bottom: 6px; }
+  .q-next, .q-again { width: 62px; height: 62px; font-size: 30px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .q-turn { inset-inline: auto; inset-inline-start: 2vmin; width: auto; max-width: 60%; padding: 4px 12px; gap: 10px; }
+  .q-turn-face { font-size: 34px; }
+  .q-turn-lb { font-size: 26px; }
+  .q-next, .q-again { width: 60px; height: 60px; font-size: 28px; }
 }

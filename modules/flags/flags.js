@@ -19,7 +19,7 @@ const KIDS_CONT = ['AF', 'EU', 'AS', 'NA', 'SA', 'OC'];
 const CNAME = {
   en: { AF: 'Africa', EU: 'Europe', AS: 'Asia', NA: 'North America', SA: 'South America', OC: 'Oceania', AN: 'Antarctica' },
   fr: { AF: 'Afrique', EU: 'Europe', AS: 'Asie', NA: 'Amérique du Nord', SA: 'Amérique du Sud', OC: 'Océanie', AN: 'Antarctique' },
-  ar: { AF: 'إفريقيا', EU: 'أوروبا', AS: 'آسيا', NA: 'أمريكا الشمالية', SA: 'أمريكا الجنوبية', OC: 'أوقيانوسيا', AN: 'القارة القطبية الجنوبية' },
+  ar: { AF: 'إِفْرِيقْيَا', EU: 'أُورُوبَّا', AS: 'آسْيَا', NA: 'أَمْرِيكَا الشَّمَالِيَّةِ', SA: 'أَمْرِيكَا الجَنُوبِيَّةِ', OC: 'أُوقْيَانُوسْيَا', AN: 'القَارَّةِ القُطْبِيَّةِ الجَنُوبِيَّةِ' },
 };
 
 addStrings({
@@ -40,6 +40,7 @@ addStrings({
     sticker: 'A new sticker for your passport!',
     album: 'Your passport! Every flag you know well gets a sticker.',
     ready: "Ready? Let's play!",
+    fact: 'It is famous for {x}.',
     goodTry: "Good try! Let's play again!",
   },
   fr: {
@@ -59,28 +60,30 @@ addStrings({
     sticker: 'Un nouvel autocollant pour ton passeport !',
     album: 'Ton passeport ! Chaque drapeau que tu connais bien gagne un autocollant.',
     ready: 'Prêt ? On joue !',
+    fact: 'Ce pays est célèbre pour {x}.',
     goodTry: 'Bien essayé ! On rejoue ?',
   },
   ar: {
-    fHome: 'اكتشف العالم! هيا نلعب! أو افتح جواز سفرك!',
-    whereFlag: 'أين علم {c}؟',
-    whichCont: 'أين يعيش هذا العلم؟ المس القارة الصحيحة!',
-    findMap: 'المس {c} على الخريطة!',
-    pairs: 'جِد الأزواج: العلم وبلده!',
-    thisIs: 'هذا علم {c}.',
-    isIn: 'هذا البلد في {k}.',
-    yesIn: 'نعم! {c} في {k}.',
-    newFlag: 'علم جديد!',
-    chooseCont: 'اختر قارة!',
-    chooseFlag: 'اختر علمًا!',
-    antarctica: 'لا أحد يعيش في القارة القطبية الجنوبية، فقط البطاريق!',
-    newPack: 'أعلام جديدة لنكتشفها!',
-    sticker: 'ملصق جديد لجواز سفرك!',
-    album: 'جواز سفرك! كل علم تعرفه جيدًا يربح ملصقًا.',
-    ready: 'هل أنت مستعد؟ هيا نلعب!',
-    goodTry: 'محاولة جيدة! هيا نلعب مرة أخرى!',
-    starsWon2: 'ربحت نجمتين!',
-    starsWonMany: 'ربحت {n} نجمة!',
+    fHome: 'اِكْتَشِفِ العَالَمَ! هَيَّا نَلْعَبُ! أَوِ افْتَحْ جَوَازَ سَفَرِكَ!',
+    whereFlag: 'أَيْنَ عَلَمُ {c}؟',
+    whichCont: 'أَيْنَ يَعِيشُ هَذَا العَلَمُ؟ المَسِ القَارَّةَ الصَّحِيحَةَ!',
+    findMap: 'المَسْ {c} عَلَى الخَرِيطَةِ!',
+    pairs: 'جِدِ الأَزْوَاجَ: العَلَمَ وَبَلَدَهُ!',
+    thisIs: 'هَذَا عَلَمُ {c}.',
+    isIn: 'هَذَا البَلَدُ فِي {k}.',
+    yesIn: 'نَعَمْ! {c} فِي {k}.',
+    newFlag: 'عَلَمٌ جَدِيدٌ!',
+    chooseCont: 'اِخْتَرْ قَارَّةً!',
+    chooseFlag: 'اِخْتَرْ عَلَمًا!',
+    antarctica: 'لَا أَحَدَ يَعِيشُ فِي القَارَّةِ القُطْبِيَّةِ الجَنُوبِيَّةِ، فَقَطِ البَطَارِيقُ!',
+    newPack: 'أَعْلَامٌ جَدِيدَةٌ لِنَكْتَشِفَهَا!',
+    sticker: 'مُلْصَقٌ جَدِيدٌ لِجَوَازِ سَفَرِكَ!',
+    album: 'جَوَازُ سَفَرِكَ! كُلُّ عَلَمٍ تَعْرِفُهُ جَيِّدًا يَرْبَحُ مُلْصَقًا.',
+    ready: 'هَلْ أَنْتَ مُسْتَعِدٌّ؟ هَيَّا نَلْعَبُ!',
+    fact: 'هَذَا البَلَدُ مَشْهُورٌ بِ{x}.',
+    goodTry: 'مُحَاوَلَةٌ جَيِّدَةٌ! هَيَّا نَلْعَبُ مَرَّةً أُخْرَى!',
+    starsWon2: 'رَبِحْتَ نَجْمَتَيْنِ!',
+    starsWonMany: 'رَبِحْتَ {n} نَجْمَةً!',
   },
 });
 
@@ -99,8 +102,9 @@ let rerender = null;   // redraw current screen on rotation
 const INTERVAL = [0, 1, 1, 2, 3, 6];   // sessions until a flag comes back, by level 0..5
 const START_UNLOCKED = 12, PACK = 6, MAP_MIN_AREA = 25000;
 
-const name = c => c[lang()] || c.en;
+const name = c => (lang() === 'ar' ? (c.arv || c.ar) : c[lang()]) || c.en;   // Arabic is spoken with diacritics
 const kname = k => CNAME[lang()][k];
+const factOf = c => (c.fx ? t('fact', { x: c.fx[lang()] || c.fx.en }) : '');
 let FLAGS = {};        // code -> data URL (all flags are bundled in one file)
 const flagSrc = c => FLAGS[c.c] || '';
 const st = c => state.f[c.c] || (state.f[c.c] = { l: 0, d: 0, q: 0 });
@@ -117,6 +121,15 @@ export async function init(core) {
   LOOK = cj.look;
   BY = Object.fromEntries(DATA.map(c => [c.c, c]));
   FEATURES = topojson.feature(wj, wj.objects.countries).features;
+  // Countries whose shape includes other territories (Palestine): merge them into one shape
+  for (const c of DATA.filter(c => c.merge)) {
+    const ids = new Set([c.n, ...c.merge]);
+    const geoms = wj.objects.countries.geometries.filter(g => ids.has(g.id));
+    if (geoms.length) {
+      const merged = { type: 'Feature', id: c.n, properties: {}, geometry: topojson.merge(wj, geoms) };
+      FEATURES = FEATURES.filter(f => !ids.has(f.id)).concat(merged);
+    }
+  }
   const byNum = Object.fromEntries(DATA.map(c => [c.n, c]));
   for (const f of FEATURES) {
     if (f.id != null) FEAT[f.id] = f;
@@ -416,14 +429,15 @@ function cardScreen(root, c) {
   const i = list.indexOf(c);
   const prev = list[(i - 1 + list.length) % list.length], next = list[(i + 1) % list.length];
   const mapBox = el('div.f-card-map');
-  const say = () => C.speak([t('thisIs', { c: name(c) }), t('isIn', { c: name(c), k: kname(c.k) })]);
+  const say = () => C.speak([t('thisIs', { c: name(c) }), t('isIn', { c: name(c), k: kname(c.k) }), factOf(c)]);
   const flag = el('button.f-card-flag', { type: 'button', onclick: () => { C.sfx.tap(); flag.classList.remove('pop'); void flag.offsetWidth; flag.classList.add('pop'); C.speak(name(c)); } }, flagImg(c));
   root.append(el('div.f-card', { style: `--k:${CONT[c.k].c}` },
     el('button.f-nav.prev', { type: 'button', 'aria-label': 'previous', onclick: () => { C.sfx.tap(); C.go('#/flags/card/' + prev.c); } }, '◀'),
     el('div.f-card-main',
       flag,
       label(name(c)),
-      c.h ? el('div.f-hints', [...c.h].filter(ch => ch.trim()).length ? splitEmoji(c.h).map(e => el('span', e)) : null) : null,
+      c.h ? el('button.f-hints', { type: 'button', 'aria-label': 'fact', onclick: e => { C.sfx.tap(); e.currentTarget.classList.remove('pop'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('pop'); C.speak(factOf(c)); } }, splitEmoji(c.h).map(e => el('span', e))) : null,
+      C.store.settings.showText && c.fx ? el('div.f-fact', factOf(c)) : null,
     ),
     el('div.f-card-side',
       el('div.f-card-cont', el('span', CONT[c.k].e), label(kname(c.k))),
@@ -434,7 +448,7 @@ function cardScreen(root, c) {
   draw();
   rerender = draw;
   mapBox.addEventListener('click', () => C.speak(t('isIn', { c: name(c), k: kname(c.k) })));
-  C.prompt([t('thisIs', { c: name(c) }), t('isIn', { c: name(c), k: kname(c.k) })], false);
+  C.prompt([t('thisIs', { c: name(c) }), t('isIn', { c: name(c), k: kname(c.k) }), factOf(c)], false);
   say();
 }
 

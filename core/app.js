@@ -153,7 +153,7 @@ function openParent() {
     onclick: () => {
       store.settings.lang = l.id; saveNow(); applyDir();
       overlay.remove(); openParent();
-      speak(l.id === 'ar' ? 'مرحبًا!' : l.id === 'fr' ? 'Bonjour !' : 'Hello!');
+      speak(l.id === 'ar' ? 'مَرْحَبًا!' : l.id === 'fr' ? 'Bonjour !' : 'Hello!');
     },
   }, el('b', l.label), voiceInfo(l.id))));
 
@@ -175,7 +175,7 @@ function openParent() {
             store.settings.voices = Object.assign({}, store.settings.voices, { [id]: v.voiceURI });
             saveNow();
             renderVoices();
-            speak(id === 'ar' ? 'أحسنت! هيا نتعلم.' : id === 'fr' ? 'Bravo ! On apprend ensemble.' : "Well done! Let's learn together.", { lang: L.speech });
+            speak(id === 'ar' ? 'أَحْسَنْتَ! هَيَّا نَتَعَلَّمُ.' : id === 'fr' ? 'Bravo ! On apprend ensemble.' : "Well done! Let's learn together.", { lang: L.speech });
           },
         }, '▶ ' + v.name)),
       );
